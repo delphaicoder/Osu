@@ -1,0 +1,31 @@
+name: Build unsigned IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Ogg Vorbis decoder (public domain, stb_vorbis)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/nothings/stb/master/stb_vorbis.c -o OsuRelax/Sources/stb_vorbis.c
+          test -s OsuRelax/Sources/stb_vorbis.c
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project OsuRelax.xcodeproj -target OsuRelax -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee build.log
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/OsuRelax.app Payload/
+          zip -qr OsuRelax-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OsuRelax-unsigned
+          path: OsuRelax-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
